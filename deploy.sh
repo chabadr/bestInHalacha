@@ -19,7 +19,17 @@ say(){ printf '\n== %s\n' "$1"; }
 
 say "בדיקת כלים"
 command -v firebase >/dev/null || npm install -g firebase-tools
+if [ -z "$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null)" ]; then
+  echo "צריך להתחבר לחשבון הגוגל של אתר הכיתה. פתח את הקישור שיופיע, אשר, והדבק כאן את הקוד:"
+  gcloud auth login --no-launch-browser --update-adc
+fi
+echo "מחובר כ: $(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
 gcloud config set project "$PROJECT" >/dev/null
+if ! gcloud projects describe "$PROJECT" >/dev/null 2>&1; then
+  echo "לחשבון הזה אין גישה לפרויקט $PROJECT. צריך להתחבר עם החשבון שבו נפתח הפרויקט של אתר הכיתה:"
+  echo "  gcloud auth login --no-launch-browser --update-adc   ואז שוב: bash deploy.sh"
+  exit 1
+fi
 firebase projects:list >/dev/null 2>&1 || firebase login --no-localhost
 
 say "מסד הנתונים $DB"
