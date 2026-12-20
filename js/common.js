@@ -1,7 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
 import {
-  getAuth, connectAuthEmulator, onAuthStateChanged, signOut,
-  signInWithCustomToken, GoogleAuthProvider, signInWithPopup
+  getAuth, connectAuthEmulator, onAuthStateChanged, signOut, signInWithCustomToken
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import { getFirestore, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-functions.js";
@@ -43,12 +42,6 @@ export async function call(name, data){
     err.code = e && e.code;
     throw err;
   }
-}
-
-export async function googleSignIn(){
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  return signInWithPopup(auth, provider);
 }
 
 // Resolves once with the signed-in user (or null) and their token claims.

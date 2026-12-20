@@ -4,9 +4,9 @@ rules_version = '2';
 // - student: signed in with a token from studentLogin (role 'student').
 //   Reads only their own data, the exam open for their class and their results.
 //   Never reads the correct answers (examKeys) or other students.
-// - teacher: signed in with Google and has a doc in teachers/.
+// - teacher: signed in with a token from staffLogin (role 'teacher', cls).
 //   Reads the students and results of their own class only.
-// - admin: signed in with a token from adminLogin (claim halachaAdmin == true; not
+// - admin: signed in with a token from staffLogin (claim halachaAdmin == true; not
 //   'admin', which is the class board's admin in the same project).
 // Grades, registrations and opening exams are written only by the Cloud Functions.
 service cloud.firestore {
@@ -15,10 +15,8 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && request.auth.token.halachaAdmin == true; }
     function isStudent() { return signedIn() && request.auth.token.role == 'student'; }
-    function isGoogle() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
-    function teacherPath() { return /databases/$(database)/documents/teachers/$(request.auth.uid); }
-    function isTeacher() { return isGoogle() && exists(teacherPath()); }
-    function teacherCls() { return get(teacherPath()).data.cls; }
+    function isTeacher() { return signedIn() && request.auth.token.role == 'teacher'; }
+    function teacherCls() { return request.auth.token.cls; }
     // Keep in sync with CLASSES in functions/logic.js and js/common.js.
     function validCls(c) { return c in ['ד1', 'ד2', 'ה1', 'ה2', 'ו1', 'ו2']; }
     function openExam(cls) { return get(/databases/$(database)/documents/openExams/$(cls)).data; }
@@ -38,17 +36,6 @@ service cloud.firestore {
         && request.resource.data.phones.size() <= 2
         && request.resource.data.phones.hasAll([request.resource.data.dadPhone, request.resource.data.momPhone]);
       allow delete: if isAdmin();
-    }
-
-    match /teachers/{uid} {
-      allow read: if isAdmin() || (isGoogle() && request.auth.uid == uid);
-      allow create, update: if isGoogle()
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'email', 'cls', 'updatedAt'])
-        && validCls(request.resource.data.cls)
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
-      allow delete: if isAdmin() || (isGoogle() && request.auth.uid == uid);
     }
 
     match /exams/{id} {

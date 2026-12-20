@@ -36,13 +36,17 @@ gcloud iam service-accounts add-iam-policy-binding "$SA" \
   --member="serviceAccount:$SA" --role=roles/iam.serviceAccountTokenCreator >/dev/null
 echo "בוצע."
 
-say "סיסמת עמוד הניהול"
-if firebase functions:secrets:get HALACHA_ADMIN_PASSWORD --project "$PROJECT" >/dev/null 2>&1; then
-  echo "קיימת כבר. להחלפה: firebase functions:secrets:set HALACHA_ADMIN_PASSWORD --project $PROJECT ואז להריץ את הסקריפט שוב."
-else
-  echo "הקלד את הסיסמה שתשמש לכניסה לעמוד הניהול:"
-  firebase functions:secrets:set HALACHA_ADMIN_PASSWORD --project "$PROJECT"
-fi
+set_password(){ # secret name, what it is for
+  say "סיסמת $2"
+  if firebase functions:secrets:get "$1" --project "$PROJECT" >/dev/null 2>&1; then
+    echo "קיימת כבר. להחלפה: firebase functions:secrets:set $1 --project $PROJECT ואז להריץ את הסקריפט שוב."
+  else
+    echo "הקלד את סיסמת $2 (בזמן ההקלדה לא רואים אותה) ולחץ Enter:"
+    firebase functions:secrets:set "$1" --project "$PROJECT"
+  fi
+}
+set_password HALACHA_TEACHER_PASSWORD "המורים (אחת לכל המורים)"
+set_password HALACHA_ADMIN_PASSWORD "המנהל"
 # The sms4free secrets (SMS4FREE_KEY / USER / PASS) are already in the project: the class board uses them.
 
 say "התקנה והעלאה"
@@ -50,5 +54,5 @@ say "התקנה והעלאה"
 firebase deploy --only firestore,functions:halacha --project "$PROJECT"
 
 say "סיום"
-echo "נשאר: להפעיל כניסה עם גוגל ב-https://console.firebase.google.com/project/$PROJECT/authentication/providers"
-echo "ואז להיכנס ל-https://chabadr.github.io/bestInHalacha/admin.html ולמלא בלשונית 'הודעה להורים' את שם השולח."
+echo "נשאר: להיכנס ל-https://chabadr.github.io/bestInHalacha/login.html → כניסת מורה → מנהל,"
+echo "ולמלא בלשונית 'הודעה להורים' את שם השולח."

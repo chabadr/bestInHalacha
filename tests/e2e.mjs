@@ -1,6 +1,6 @@
 // End-to-end test against the Firebase emulators.
 //
-//   firebase emulators:start --project demo-bestinhalacha   (functions/.secret.local: HALACHA_ADMIN_PASSWORD=test-pass ...)
+//   firebase emulators:start --project demo-bestinhalacha   (functions/.secret.local: HALACHA_ADMIN_PASSWORD=admin-pass, HALACHA_TEACHER_PASSWORD=teach-pass ...)
 //   python3 -m http.server 8000
 //   FIREBASE_SDK_DIR=<node_modules/firebase> EXCELJS_DIR=<node_modules/exceljs> node tests/e2e.mjs [screenshot-dir]
 //
@@ -104,6 +104,13 @@ async function register(p, first, last, cls, dad, mom){
 }
 
 // ---------------------------------------------------------------- admin
+async function staffLogin(p, who, password){
+  await p.goto(BASE + 'login.html');
+  await p.click('#teacher');
+  await p.selectOption('#who', who);
+  await p.fill('#spass', password);
+  await p.click('#staff-submit');
+}
 async function makeXlsx(file){
   const ExcelJS = require(EXCELJS || 'exceljs');
   const wb = new ExcelJS.Workbook();
@@ -124,14 +131,13 @@ async function makeXlsx(file){
   const xlsx = path.join(SHOTS || '/tmp', 'exam-brachot.xlsx');
   await makeXlsx(xlsx);
   const p = await newPage({ viewport: desktop });
-  await p.goto(BASE + 'admin.html');
-  await p.waitForSelector('#login:not(.hidden)');
-  await p.fill('#password', 'wrong');
-  await p.click('#login-btn');
-  await p.waitForSelector('#login-msg:not([hidden])');
-  assert.match(await p.textContent('#login-msg'), /הסיסמה שגויה/);
-  await p.fill('#password', 'test-pass');
-  await p.click('#login-btn');
+  // The teachers' password does not open the admin page.
+  await staffLogin(p, 'admin', 'teach-pass');
+  await p.waitForSelector('#tmsg:not([hidden])');
+  assert.match(await p.textContent('#tmsg'), /הסיסמה שגויה/);
+  await shot(p, '09-staff-login');
+  await staffLogin(p, 'admin', 'admin-pass');
+  await p.waitForURL(/admin\.html/);
   await p.waitForSelector('#main:not(.hidden)');
 
   await p.setInputFiles('#file', xlsx);
@@ -178,29 +184,17 @@ async function makeXlsx(file){
 }
 
 // ---------------------------------------------------------------- teacher
-async function googleAs(p, uid, email, name){
-  await p.evaluate(async ({ uid, email, name }) => {
-    const { auth } = await import('./js/common.js');
-    const { GoogleAuthProvider, signInWithCredential } = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js');
-    const token = JSON.stringify({ sub: uid, email, email_verified: true, name });
-    await signInWithCredential(auth, GoogleAuthProvider.credential(token));
-  }, { uid, email, name });
-}
 const teacher = await newPage({ viewport: desktop });
 {
   const p = teacher;
-  await p.goto(BASE + 'teacher-signup.html');
-  await p.waitForSelector('#step-google:not(.hidden)');
-  await shot(p, '09-teacher-signup');
-  await googleAs(p, 'teacher-1', 'rabbi@example.com', 'הרב שמואל');
-  await p.waitForSelector('#step-class:not(.hidden)');
-  await p.selectOption('#grade', 'ה');
-  await p.selectOption('#num', '1');
-  await p.click('#save');
-  await p.waitForSelector('#step-done:not(.hidden)');
-
-  await p.goto(BASE + 'teacher.html');
+  // The admin password is not a teacher password.
+  await staffLogin(p, 'ה1', 'admin-pass');
+  await p.waitForSelector('#tmsg:not([hidden])');
+  assert.match(await p.textContent('#tmsg'), /הסיסמה שגויה/);
+  await staffLogin(p, 'ה1', 'teach-pass');
+  await p.waitForURL(/teacher\.html/);
   await p.waitForSelector('#exam-select');
+  assert.match(await p.textContent('#who'), /ה'1/);
   await p.selectOption('#exam-select', { label: 'ברכות הנהנין (4 שאלות)' });
   await p.click('#open-btn');
   await p.waitForSelector('.status-box.open');
@@ -209,15 +203,29 @@ const teacher = await newPage({ viewport: desktop });
   console.log('ok teacher open');
 }
 
-// A teacher of another class cannot read ה1.
+// A teacher of another class sees nothing of ה1.
 {
   const p = await newPage({ viewport: desktop });
-  await p.goto(BASE + 'login.html');
-  await googleAs(p, 'not-teacher', 'x@example.com', 'X');
-  await p.goto(BASE + 'teacher.html');
-  await p.waitForSelector('#denied:not(.hidden)');
+  await staffLogin(p, 'ו2', 'teach-pass');
+  await p.waitForURL(/teacher\.html/);
+  await p.waitForSelector('#main:not(.hidden)');
+  const out = await p.evaluate(async () => {
+    const { db } = await import('./js/common.js');
+    const { collection, getDocs, query, where, doc, getDoc } = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js');
+    const res = [];
+    for (const f of [
+      () => getDocs(query(collection(db, 'students'), where('cls', '==', 'ה1'))),
+      () => getDoc(doc(db, 'openExams', 'ה1')),
+      () => getDocs(collection(db, 'examKeys'))
+    ]){ try { await f(); res.push('read'); } catch (e){ res.push(e.code); } }
+    const own = await getDocs(query(collection(db, 'students'), where('cls', '==', 'ו2')));
+    res.push(own.size);
+    return res;
+  });
+  assert.deepEqual(out, ['permission-denied', 'permission-denied', 'permission-denied', 1]);
+  assert.match(await p.textContent('#open-box'), /פתיחת מבחן/);
   await p.context().close();
-  console.log('ok not a teacher');
+  console.log('ok other class teacher');
 }
 
 // ---------------------------------------------------------------- students
@@ -312,9 +320,8 @@ const david = await newPage({ viewport: phone });
 // ---------------------------------------------------------------- admin results + SMS status
 {
   const p = await newPage({ viewport: desktop });
-  await p.goto(BASE + 'admin.html');
-  await p.fill('#password', 'test-pass');
-  await p.click('#login-btn');
+  await staffLogin(p, 'admin', 'admin-pass');
+  await p.waitForSelector('#main:not(.hidden)');
   await p.click('[data-tab="results"]');
   await p.waitForFunction(() => document.querySelectorAll('#results-table tbody tr').length === 2);
   assert.match(await p.textContent('#results-table'), /ניסיון/);

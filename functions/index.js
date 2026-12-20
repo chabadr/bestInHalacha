@@ -25,6 +25,8 @@ setGlobalOptions({ region: 'me-west1', maxInstances: 10 });
 // The project is shared with the class board, whose admin has the claim
 // 'admin'; this site's admin gets 'halachaAdmin' so the two stay apart.
 const ADMIN_PASSWORD = defineSecret('HALACHA_ADMIN_PASSWORD');
+// One password for all the teachers; the class is picked from the menu.
+const TEACHER_PASSWORD = defineSecret('HALACHA_TEACHER_PASSWORD');
 const SMS4FREE_KEY = defineSecret('SMS4FREE_KEY');
 const SMS4FREE_USER = defineSecret('SMS4FREE_USER');
 const SMS4FREE_PASS = defineSecret('SMS4FREE_PASS');
@@ -77,14 +79,16 @@ function requireStudent(request){
   return { studentId: t.studentId, cls: t.cls };
 }
 
-async function requireTeacher(request){
-  const auth = request.auth;
-  if (!auth || !auth.token || auth.token.firebase.sign_in_provider !== 'google.com'){
-    fail('unauthenticated', 'צריך להיכנס עם חשבון גוגל.');
-  }
-  const snap = await db.collection('teachers').doc(auth.uid).get();
-  if (!snap.exists) fail('permission-denied', 'החשבון הזה לא רשום כמורה.');
-  return { uid: auth.uid, ...snap.data() };
+function requireTeacher(request){
+  const t = request.auth && request.auth.token;
+  if (!t || t.role !== 'teacher' || !L.CLASSES.includes(t.cls)) fail('unauthenticated', 'צריך להיכנס מחדש כמורה.');
+  return { uid: request.auth.uid, cls: t.cls };
+}
+
+function samePassword(given, expected){
+  const a = Buffer.from(String(given || ''));
+  const b = Buffer.from(String(expected || ''));
+  return b.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 async function findStudentsByPhone(cls, phones){
@@ -310,7 +314,7 @@ exports.submitExam = onCall({ secrets: SMS_SECRETS }, async (request) => {
 // ---------------------------------------------------------------- teachers
 
 exports.openExam = onCall({ secrets: SMS_SECRETS }, async (request) => {
-  const teacher = await requireTeacher(request);
+  const teacher = requireTeacher(request);
   const examId = String((request.data || {}).examId || '');
   const examSnap = await db.collection('exams').doc(examId).get();
   if (!examSnap.exists) fail('not-found', 'המבחן לא נמצא.');
@@ -328,8 +332,7 @@ exports.openExam = onCall({ secrets: SMS_SECRETS }, async (request) => {
     examId,
     examTitle: examSnap.data().title,
     cls: teacher.cls,
-    teacherUid: teacher.uid,
-    teacherName: teacher.name || '',
+    openedBy: teacher.uid,
     openedAt: Timestamp.fromMillis(now),
     closesAt: Timestamp.fromMillis(now + L.EXAM_MINUTES * 60 * 1000)
   };
@@ -338,7 +341,7 @@ exports.openExam = onCall({ secrets: SMS_SECRETS }, async (request) => {
 });
 
 exports.closeExam = onCall({ secrets: SMS_SECRETS }, async (request) => {
-  const teacher = await requireTeacher(request);
+  const teacher = requireTeacher(request);
   const ref = db.collection('openExams').doc(teacher.cls);
   const cur = await ref.get();
   if (cur.exists && cur.data().closesAt.toMillis() > Date.now()){
@@ -358,24 +361,35 @@ exports.finalizeExpiredDrafts = onSchedule({
   if (n) logger.info('finalized drafts', n);
 });
 
-// ---------------------------------------------------------------- admin
+// ---------------------------------------------------------------- staff login
 
-exports.adminLogin = onCall({ secrets: [ADMIN_PASSWORD] }, async (request) => {
-  const password = String((request.data || {}).password || '');
-  const key = hashKey('admin', clientIp(request));
+// Teachers and the admin: "who" is a class (teacher of that class, with the
+// teachers' password) or 'admin' (with the admin password).
+exports.staffLogin = onCall({ secrets: [ADMIN_PASSWORD, TEACHER_PASSWORD] }, async (request) => {
+  const data = request.data || {};
+  const who = String(data.who || '');
+  const isAdmin = who === 'admin';
+  if (!isAdmin && !L.CLASSES.includes(who)) fail('invalid-argument', 'צריך לבחור כיתה או מנהל.');
+
+  // The passwords are short, so besides the limit per computer there is a
+  // limit for everyone together: guessing from many computers stops too.
+  const key = hashKey('staff', clientIp(request));
+  const globalKey = 'staff-all-' + (isAdmin ? 'admin' : 'teachers');
   const windowMs = 15 * 60 * 1000;
-  await assertNotLocked(key, 5, windowMs);
+  const globalWindowMs = 60 * 60 * 1000;
+  await assertNotLocked(key, 10, windowMs);
+  await assertNotLocked(globalKey, 30, globalWindowMs);
 
-  const expected = ADMIN_PASSWORD.value() || '';
-  const a = Buffer.from(password);
-  const b = Buffer.from(expected);
-  const ok = expected.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+  const ok = samePassword(data.password, isAdmin ? ADMIN_PASSWORD.value() : TEACHER_PASSWORD.value());
   if (!ok){
     await recordFail(key, windowMs);
+    await recordFail(globalKey, globalWindowMs);
     fail('permission-denied', 'הסיסמה שגויה.');
   }
-  const token = await admin.auth().createCustomToken('halacha-admin', { halachaAdmin: true });
-  return { token };
+  const token = isAdmin
+    ? await admin.auth().createCustomToken('halacha-admin', { halachaAdmin: true })
+    : await admin.auth().createCustomToken('halacha-teacher-' + who, { role: 'teacher', cls: who });
+  return { token, who };
 });
 
 // Lets the admin send the SMS of a result again (after fixing the sender, say).

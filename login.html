@@ -31,16 +31,26 @@
       <p class="center muted">עוד לא רשומים? <a href="register.html">לרישום</a></p>
     </form>
 
-    <div class="card center">
-      <button class="btn teal block" type="button" id="teacher">כניסת מורה</button>
-      <div class="msg" id="tmsg" hidden></div>
+    <div class="card">
+      <button class="btn teal block" type="button" id="teacher" aria-expanded="false" aria-controls="staff">כניסת מורה</button>
+      <form id="staff" class="hidden" novalidate style="margin-top:16px">
+        <div class="field">
+          <label for="who">כיתה / מנהל</label>
+          <select id="who" required></select>
+        </div>
+        <div class="field">
+          <label for="spass">סיסמה</label>
+          <input type="password" id="spass" autocomplete="current-password" required>
+        </div>
+        <div class="msg" id="tmsg" hidden></div>
+        <button class="btn teal block" type="submit" id="staff-submit">כניסה</button>
+      </form>
     </div>
   </div>
 
   <script type="module">
-    import { call, auth, db, fillClassSelect, normalizePhone, showMsg, setBusy, signInWithCustomToken,
-             googleSignIn, signOut, notConfiguredBanner } from './js/common.js';
-    import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+    import { call, auth, fillClassSelect, normalizePhone, showMsg, setBusy, signInWithCustomToken,
+             notConfiguredBanner } from './js/common.js';
 
     notConfiguredBanner();
     const $ = (id) => document.getElementById(id);
@@ -68,23 +78,34 @@
       }
     });
 
-    $('teacher').addEventListener('click', async () => {
+    // Staff: a class (teacher) or the admin, each with its own password.
+    fillClassSelect($('who'));
+    $('who').insertAdjacentHTML('beforeend', '<option value="admin">מנהל</option>');
+    const lastWho = localStorage.getItem('lastStaff');
+    if (lastWho) $('who').value = lastWho;
+
+    $('teacher').addEventListener('click', () => {
+      const open = $('staff').classList.toggle('hidden') === false;
+      $('teacher').setAttribute('aria-expanded', String(open));
+      if (open) ($('who').value ? $('spass') : $('who')).focus();
+    });
+
+    $('staff').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const who = $('who').value;
+      const password = $('spass').value;
+      if (!who) return showMsg($('tmsg'), 'צריך לבחור כיתה או מנהל.');
+      if (!password) return showMsg($('tmsg'), 'צריך להקליד סיסמה.');
       showMsg($('tmsg'), '');
-      setBusy($('teacher'), true, 'נכנסים...');
+      setBusy($('staff-submit'), true, 'נכנסים...');
       try {
-        const cred = await googleSignIn();
-        const t = await getDoc(doc(db, 'teachers', cred.user.uid));
-        if (!t.exists()){
-          await signOut(auth);
-          showMsg($('tmsg'), 'החשבון ' + (cred.user.email || '') + ' לא רשום כמורה.');
-          setBusy($('teacher'), false);
-          return;
-        }
-        location.href = 'teacher.html';
+        const res = await call('staffLogin', { who, password });
+        await signInWithCustomToken(auth, res.token);
+        localStorage.setItem('lastStaff', who);
+        location.href = who === 'admin' ? 'admin.html' : 'teacher.html';
       } catch (err){
-        const closed = err && /popup-closed|cancelled-popup/.test(err.code || '');
-        showMsg($('tmsg'), closed ? '' : 'הכניסה עם גוגל לא הצליחה. נסו שוב.');
-        setBusy($('teacher'), false);
+        showMsg($('tmsg'), err.message);
+        setBusy($('staff-submit'), false);
       }
     });
   </script>

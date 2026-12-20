@@ -1,5 +1,5 @@
 import { db, call, currentUser, logout, esc, showMsg, setBusy, formatDate, formatClock, scoreClass, classLabel, notConfiguredBanner } from './common.js';
-import { doc, getDoc, onSnapshot, collection, query, where, orderBy }
+import { doc, onSnapshot, collection, query, where, orderBy }
   from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
 notConfiguredBanner();
@@ -11,25 +11,18 @@ $('logout').addEventListener('click', () => logout('login.html'));
 $('modal-close').addEventListener('click', () => $('modal').classList.add('hidden'));
 $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('modal').classList.add('hidden'); });
 
-const { user } = await currentUser();
-const isGoogle = user && user.providerData.some(p => p.providerId === 'google.com');
-if (!isGoogle){
+const { claims } = await currentUser();
+if (claims.role !== 'teacher' || !claims.cls){
   location.replace('login.html');
 } else {
-  const t = await getDoc(doc(db, 'teachers', user.uid)).catch(() => null);
   $('loading').classList.add('hidden');
-  if (!t || !t.exists()){
-    $('denied').classList.remove('hidden');
-    $('denied-email').textContent = user.email || '';
-  } else {
-    start(t.data(), user);
-  }
+  start(claims.cls);
 }
 
-function start(teacher, user){
-  state.cls = teacher.cls;
+function start(cls){
+  state.cls = cls;
   $('main').classList.remove('hidden');
-  $('who').textContent = `${teacher.name || user.email} · כיתה ${classLabel(state.cls)}`;
+  $('who').textContent = `מורה · כיתה ${classLabel(state.cls)}`;
   $('title').textContent = `כיתה ${classLabel(state.cls)}`;
 
   onSnapshot(query(collection(db, 'exams'), orderBy('createdAt', 'desc')), (snap) => {

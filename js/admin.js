@@ -19,7 +19,7 @@ const PLACEHOLDERS = [
   ['{שאלות}', 'מספר השאלות', '20']
 ];
 
-const state = { exams: [], students: [], teachers: [], results: [], editor: null };
+const state = { exams: [], students: [], results: [], editor: null };
 
 // ---------------------------------------------------------------- login
 
@@ -36,7 +36,7 @@ $('login').addEventListener('submit', async (e) => {
   if (!password) return showMsg($('login-msg'), 'צריך להקליד סיסמה.');
   setBusy($('login-btn'), true, 'נכנסים...');
   try {
-    const res = await call('adminLogin', { password });
+    const res = await call('staffLogin', { who: 'admin', password });
     await signInWithCustomToken(auth, res.token);
     $('login').classList.add('hidden');
     start();
@@ -49,9 +49,6 @@ $('login').addEventListener('submit', async (e) => {
 function start(){
   $('main').classList.remove('hidden');
   $('logout').classList.remove('hidden');
-  const link = new URL('teacher-signup.html', location.href).href;
-  $('signup-link').href = link;
-  $('signup-link').textContent = link;
 
   onSnapshot(query(collection(db, 'exams'), orderBy('createdAt', 'desc')), (snap) => {
     state.exams = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -60,10 +57,6 @@ function start(){
   onSnapshot(collection(db, 'students'), (snap) => {
     state.students = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderStudents();
-  });
-  onSnapshot(collection(db, 'teachers'), (snap) => {
-    state.teachers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderTeachers();
   });
   onSnapshot(query(collection(db, 'results'), orderBy('submittedAt', 'desc'), limit(500)), (snap) => {
     state.results = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -440,23 +433,4 @@ $('students-table').addEventListener('click', async (e) => {
       } catch (err){ showMsg($('e-msg'), 'השמירה לא הצליחה.'); }
     });
   }
-});
-
-// ---------------------------------------------------------------- teachers
-
-function renderTeachers(){
-  const list = [...state.teachers].sort((a, b) => CLASSES.indexOf(a.cls) - CLASSES.indexOf(b.cls));
-  $('teachers-empty').classList.toggle('hidden', list.length > 0);
-  $('teachers-list').innerHTML = list.map(t => `
-    <div class="list-item">
-      <div class="grow"><b>${esc(t.name || t.email)}</b> · כיתה ${esc(classLabel(t.cls))}<br><span class="muted">${esc(t.email)}</span></div>
-      <button class="btn red small" type="button" data-del-t="${esc(t.id)}">מחיקה</button>
-    </div>`).join('');
-}
-
-$('teachers-list').addEventListener('click', async (e) => {
-  const del = e.target.closest('[data-del-t]');
-  if (!del) return;
-  const t = state.teachers.find(x => x.id === del.dataset.delT);
-  if (confirm(`למחוק את המורה ${t.name || t.email}? הוא לא יוכל להיכנס לעמוד המורה.`)) await deleteDoc(doc(db, 'teachers', t.id));
 });
