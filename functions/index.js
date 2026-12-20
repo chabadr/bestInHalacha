@@ -15,12 +15,16 @@ const L = require('./logic');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 
 admin.initializeApp();
-const db = getFirestore();
+// The site has its own database in the project, so its rules and data never
+// touch the class board's (default) database. Keep in sync with DATABASE in js/config.js.
+const db = getFirestore('halacha');
 
-// Keep in sync with REGION in js/config.js.
-setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
+// Tel Aviv. Keep in sync with REGION in js/config.js.
+setGlobalOptions({ region: 'me-west1', maxInstances: 10 });
 
-const ADMIN_PASSWORD = defineSecret('ADMIN_PASSWORD');
+// The project is shared with the class board, whose admin has the claim
+// 'admin'; this site's admin gets 'halachaAdmin' so the two stay apart.
+const ADMIN_PASSWORD = defineSecret('HALACHA_ADMIN_PASSWORD');
 const SMS4FREE_KEY = defineSecret('SMS4FREE_KEY');
 const SMS4FREE_USER = defineSecret('SMS4FREE_USER');
 const SMS4FREE_PASS = defineSecret('SMS4FREE_PASS');
@@ -370,13 +374,13 @@ exports.adminLogin = onCall({ secrets: [ADMIN_PASSWORD] }, async (request) => {
     await recordFail(key, windowMs);
     fail('permission-denied', 'הסיסמה שגויה.');
   }
-  const token = await admin.auth().createCustomToken('admin', { admin: true });
+  const token = await admin.auth().createCustomToken('halacha-admin', { halachaAdmin: true });
   return { token };
 });
 
 // Lets the admin send the SMS of a result again (after fixing the sender, say).
 exports.resendSms = onCall({ secrets: SMS_SECRETS }, async (request) => {
-  if (!request.auth || request.auth.token.admin !== true) fail('permission-denied', 'רק למנהל.');
+  if (!request.auth || request.auth.token.halachaAdmin !== true) fail('permission-denied', 'רק למנהל.');
   const id = String((request.data || {}).resultId || '');
   const ref = db.collection('results').doc(id);
   const snap = await ref.get();

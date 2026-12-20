@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Sets up and deploys the server side of מצויינים בהלכה in the Firebase project
+# it shares with the class board (point-3a9cf). Run it in Google Cloud Shell:
+#
+#   git clone https://github.com/chabadr/bestInHalacha && cd bestInHalacha && bash deploy.sh
+#
+# Safe to run again (after a code change, for example): steps that are done are skipped.
+# It touches only this site: its own database "halacha" and its own functions
+# group "halacha". The class board's database, rules and functions are left as they are.
+set -euo pipefail
+
+PROJECT=point-3a9cf
+PROJECT_NUMBER=953498896872
+DB=halacha
+REGION=me-west1
+cd "$(dirname "$0")"
+
+say(){ printf '\n== %s\n' "$1"; }
+
+say "בדיקת כלים"
+command -v firebase >/dev/null || npm install -g firebase-tools
+gcloud config set project "$PROJECT" >/dev/null
+firebase projects:list >/dev/null 2>&1 || firebase login --no-localhost
+
+say "מסד הנתונים $DB"
+if gcloud firestore databases describe --database="$DB" >/dev/null 2>&1; then
+  echo "קיים כבר."
+else
+  gcloud firestore databases create --database="$DB" --location="$REGION"
+fi
+
+say "הרשאה ליצירת אסימוני כניסה (לכניסת תלמידים ומנהל)"
+gcloud services enable iamcredentials.googleapis.com
+SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+gcloud iam service-accounts add-iam-policy-binding "$SA" \
+  --member="serviceAccount:$SA" --role=roles/iam.serviceAccountTokenCreator >/dev/null
+echo "בוצע."
+
+say "סיסמת עמוד הניהול"
+if firebase functions:secrets:get HALACHA_ADMIN_PASSWORD --project "$PROJECT" >/dev/null 2>&1; then
+  echo "קיימת כבר. להחלפה: firebase functions:secrets:set HALACHA_ADMIN_PASSWORD --project $PROJECT ואז להריץ את הסקריפט שוב."
+else
+  echo "הקלד את הסיסמה שתשמש לכניסה לעמוד הניהול:"
+  firebase functions:secrets:set HALACHA_ADMIN_PASSWORD --project "$PROJECT"
+fi
+# The sms4free secrets (SMS4FREE_KEY / USER / PASS) are already in the project: the class board uses them.
+
+say "התקנה והעלאה"
+(cd functions && npm install --no-audit --no-fund)
+firebase deploy --only firestore,functions:halacha --project "$PROJECT"
+
+say "סיום"
+echo "נשאר: להפעיל כניסה עם גוגל ב-https://console.firebase.google.com/project/$PROJECT/authentication/providers"
+echo "ואז להיכנס ל-https://chabadr.github.io/bestInHalacha/admin.html ולמלא בלשונית 'הודעה להורים' את שם השולח."

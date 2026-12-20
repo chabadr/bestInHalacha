@@ -1,6 +1,6 @@
 // End-to-end test against the Firebase emulators.
 //
-//   firebase emulators:start --project demo-bestinhalacha   (functions/.secret.local: ADMIN_PASSWORD=test-pass ...)
+//   firebase emulators:start --project demo-bestinhalacha   (functions/.secret.local: HALACHA_ADMIN_PASSWORD=test-pass ...)
 //   python3 -m http.server 8000
 //   FIREBASE_SDK_DIR=<node_modules/firebase> EXCELJS_DIR=<node_modules/exceljs> node tests/e2e.mjs [screenshot-dir]
 //
@@ -21,7 +21,7 @@ const PROJECT = 'demo-bestinhalacha';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 // Start from empty emulators.
-await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/halacha/documents`, { method: 'DELETE' });
 await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
 
 const browser = await chromium.launch();

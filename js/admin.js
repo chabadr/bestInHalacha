@@ -27,7 +27,7 @@ $('logout').addEventListener('click', () => logout('admin.html'));
 
 const { claims } = await currentUser();
 $('loading').classList.add('hidden');
-if (claims.admin === true) start();
+if (claims.halachaAdmin === true) start();
 else $('login').classList.remove('hidden');
 
 $('login').addEventListener('submit', async (e) => {

@@ -6,13 +6,14 @@ rules_version = '2';
 //   Never reads the correct answers (examKeys) or other students.
 // - teacher: signed in with Google and has a doc in teachers/.
 //   Reads the students and results of their own class only.
-// - admin: signed in with a token from adminLogin (claim admin == true).
+// - admin: signed in with a token from adminLogin (claim halachaAdmin == true; not
+//   'admin', which is the class board's admin in the same project).
 // Grades, registrations and opening exams are written only by the Cloud Functions.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isAdmin() { return signedIn() && request.auth.token.halachaAdmin == true; }
     function isStudent() { return signedIn() && request.auth.token.role == 'student'; }
     function isGoogle() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
     function teacherPath() { return /databases/$(database)/documents/teachers/$(request.auth.uid); }

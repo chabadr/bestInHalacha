@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import { getFirestore, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-functions.js";
-import { firebaseConfig, USE_EMULATORS, isConfigured, REGION } from "./config.js";
+import { firebaseConfig, USE_EMULATORS, isConfigured, REGION, DATABASE } from "./config.js";
 
 // Keep in sync with CLASSES in functions/logic.js and validCls() in firestore.rules.
 export const GRADES = ['ד', 'ה', 'ו'];
@@ -13,7 +13,7 @@ export const CLASSES = ['ד1', 'ד2', 'ה1', 'ה2', 'ו1', 'ו2'];
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const db = getFirestore(app, DATABASE);
 export const functions = getFunctions(app, REGION);
 
 if (USE_EMULATORS){
