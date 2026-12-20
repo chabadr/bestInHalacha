@@ -371,19 +371,14 @@ exports.staffLogin = onCall({ secrets: [ADMIN_PASSWORD, TEACHER_PASSWORD] }, asy
   const isAdmin = who === 'admin';
   if (!isAdmin && !L.CLASSES.includes(who)) fail('invalid-argument', 'צריך לבחור כיתה או מנהל.');
 
-  // The passwords are short, so besides the limit per computer there is a
-  // limit for everyone together: guessing from many computers stops too.
+  // 10 wrong passwords from one computer lock it for 15 minutes.
   const key = hashKey('staff', clientIp(request));
-  const globalKey = 'staff-all-' + (isAdmin ? 'admin' : 'teachers');
   const windowMs = 15 * 60 * 1000;
-  const globalWindowMs = 60 * 60 * 1000;
   await assertNotLocked(key, 10, windowMs);
-  await assertNotLocked(globalKey, 30, globalWindowMs);
 
   const ok = samePassword(data.password, isAdmin ? ADMIN_PASSWORD.value() : TEACHER_PASSWORD.value());
   if (!ok){
     await recordFail(key, windowMs);
-    await recordFail(globalKey, globalWindowMs);
     fail('permission-denied', 'הסיסמה שגויה.');
   }
   const token = isAdmin
