@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>כניסה - מצויינים בהלכה</title>
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="assets/icon-192.png" alt=""><span>מצויינים בהלכה</span></a>
+    </header>
+
+    <form class="card" id="form" novalidate>
+      <h1>כניסת מצויינים בהלכה</h1>
+      <div class="field">
+        <label for="cls">כיתה</label>
+        <select id="cls" required></select>
+      </div>
+      <div class="field">
+        <label for="phone">פלאפון של אבא או של אמא</label>
+        <input type="tel" id="phone" inputmode="tel" placeholder="05X-XXXXXXX" maxlength="16" autocomplete="tel" required>
+      </div>
+      <div class="msg" id="msg" hidden></div>
+      <button class="btn yellow block" type="submit" id="submit">כניסה</button>
+      <p class="center muted">עוד לא רשומים? <a href="register.html">לרישום</a></p>
+    </form>
+
+    <div class="card center">
+      <button class="btn teal block" type="button" id="teacher">כניסת מורה</button>
+      <div class="msg" id="tmsg" hidden></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { call, auth, db, fillClassSelect, normalizePhone, showMsg, setBusy, signInWithCustomToken,
+             googleSignIn, signOut, notConfiguredBanner } from './js/common.js';
+    import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+
+    notConfiguredBanner();
+    const $ = (id) => document.getElementById(id);
+    fillClassSelect($('cls'));
+    const last = localStorage.getItem('lastClass');
+    if (last) $('cls').value = last;
+
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cls = $('cls').value;
+      const phone = normalizePhone($('phone').value);
+      if (!cls) return showMsg($('msg'), 'צריך לבחור כיתה.');
+      if (!phone) return showMsg($('msg'), 'מספר הפלאפון לא תקין (10 ספרות, מתחיל ב-05).');
+
+      showMsg($('msg'), '');
+      setBusy($('submit'), true, 'נכנסים...');
+      try {
+        const res = await call('studentLogin', { cls, phone });
+        await signInWithCustomToken(auth, res.token);
+        localStorage.setItem('lastClass', cls);
+        location.href = 'exam.html';
+      } catch (err){
+        showMsg($('msg'), err.message);
+        setBusy($('submit'), false);
+      }
+    });
+
+    $('teacher').addEventListener('click', async () => {
+      showMsg($('tmsg'), '');
+      setBusy($('teacher'), true, 'נכנסים...');
+      try {
+        const cred = await googleSignIn();
+        const t = await getDoc(doc(db, 'teachers', cred.user.uid));
+        if (!t.exists()){
+          await signOut(auth);
+          showMsg($('tmsg'), 'החשבון ' + (cred.user.email || '') + ' לא רשום כמורה.');
+          setBusy($('teacher'), false);
+          return;
+        }
+        location.href = 'teacher.html';
+      } catch (err){
+        const closed = err && /popup-closed|cancelled-popup/.test(err.code || '');
+        showMsg($('tmsg'), closed ? '' : 'הכניסה עם גוגל לא הצליחה. נסו שוב.');
+        setBusy($('teacher'), false);
+      }
+    });
+  </script>
+</body>
+</html>

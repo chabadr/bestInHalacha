@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>ניהול - מצויינים בהלכה</title>
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page wide">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="assets/icon-192.png" alt=""><span>מצויינים בהלכה · ניהול</span></a>
+      <div class="who"><button class="btn ghost hidden" type="button" id="logout">יציאה</button></div>
+    </header>
+
+    <div id="loading" class="card center muted">טוען...</div>
+
+    <form id="login" class="card hidden" style="max-width:440px;margin:0 auto" novalidate>
+      <h1>כניסת מנהל</h1>
+      <div class="field">
+        <label for="password">סיסמה</label>
+        <input type="password" id="password" autocomplete="current-password" required>
+      </div>
+      <div class="msg" id="login-msg" hidden></div>
+      <button class="btn yellow block" type="submit" id="login-btn">כניסה</button>
+    </form>
+
+    <div id="main" class="hidden">
+      <nav class="tabs" id="tabs">
+        <button type="button" data-tab="exams" class="active">מבחנים</button>
+        <button type="button" data-tab="sms">הודעה להורים</button>
+        <button type="button" data-tab="results">תוצאות</button>
+        <button type="button" data-tab="students">תלמידים</button>
+        <button type="button" data-tab="teachers">מורים</button>
+      </nav>
+
+      <!-- exams -->
+      <section data-panel="exams">
+        <div class="card" id="exam-list-card">
+          <h2>טעינת מבחן מאקסל</h2>
+          <p class="muted">עמודה A: השאלה. עמודות B, C, D...: התשובות. התשובה הנכונה מודגשת (Bold).</p>
+          <div class="row" style="align-items:end">
+            <div class="field">
+              <label for="file">קובץ אקסל (.xlsx)</label>
+              <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </div>
+          </div>
+          <div class="msg" id="file-msg" hidden></div>
+          <hr class="divider">
+          <h2>המבחנים</h2>
+          <p class="muted" id="exams-empty">עוד אין מבחנים.</p>
+          <div id="exam-list"></div>
+        </div>
+
+        <div class="card hidden" id="editor">
+          <div class="row" style="align-items:center">
+            <h2 style="margin:0" id="editor-title">עריכת מבחן</h2>
+            <div style="text-align:left"><button class="btn white small" type="button" id="editor-cancel">ביטול</button></div>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label for="exam-name">שם המבחן</label>
+            <input type="text" id="exam-name" maxlength="80">
+          </div>
+          <div class="msg" id="editor-summary" hidden></div>
+          <div id="q-list"></div>
+          <button class="btn white" type="button" id="add-q">+ הוספת שאלה</button>
+          <hr class="divider">
+          <div class="msg" id="editor-msg" hidden></div>
+          <button class="btn yellow block" type="button" id="save-exam">שמירת המבחן</button>
+        </div>
+      </section>
+
+      <!-- sms -->
+      <section data-panel="sms" class="hidden">
+        <div class="card">
+          <h2>ההודעה שנשלחת להורים אחרי כל מבחן</h2>
+          <div class="field">
+            <label><input type="checkbox" id="sms-enabled" style="width:auto;margin-inline-end:6px"> שליחת SMS פעילה</label>
+          </div>
+          <div class="field">
+            <label for="sms-sender">שם או מספר השולח (כפי שמאומת ב-sms4free)</label>
+            <input type="text" id="sms-sender" maxlength="11" placeholder="למשל: TalmudTora">
+          </div>
+          <div class="field">
+            <label for="sms-template">נוסח ההודעה</label>
+            <div class="chips" id="chips"></div>
+            <textarea id="sms-template" rows="4"></textarea>
+          </div>
+          <label>תצוגה מקדימה</label>
+          <div class="sms-preview" id="sms-preview"></div>
+          <p class="muted" id="sms-length"></p>
+          <div class="msg" id="sms-msg" hidden></div>
+          <button class="btn yellow" type="button" id="sms-save">שמירה</button>
+        </div>
+      </section>
+
+      <!-- results -->
+      <section data-panel="results" class="hidden">
+        <div class="card">
+          <div class="row" style="align-items:center">
+            <h2 style="margin:0">תוצאות אחרונות</h2>
+            <select id="results-cls" aria-label="כיתה"></select>
+          </div>
+          <p class="muted" id="results-empty">אין תוצאות.</p>
+          <div class="table-wrap"><table id="results-table"></table></div>
+        </div>
+      </section>
+
+      <!-- students -->
+      <section data-panel="students" class="hidden">
+        <div class="card">
+          <div class="row" style="align-items:center">
+            <h2 style="margin:0">תלמידים רשומים (<span id="students-count">0</span>)</h2>
+            <select id="students-cls" aria-label="כיתה"></select>
+          </div>
+          <div class="table-wrap"><table id="students-table"></table></div>
+        </div>
+      </section>
+
+      <!-- teachers -->
+      <section data-panel="teachers" class="hidden">
+        <div class="card">
+          <h2>מורים רשומים</h2>
+          <p class="muted">מורים נרשמים בקישור הנפרד: <a id="signup-link" href="teacher-signup.html"></a></p>
+          <p class="muted" id="teachers-empty">עוד אין מורים.</p>
+          <div id="teachers-list"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="modal-back hidden" id="modal">
+    <div class="modal" id="modal-body"></div>
+  </div>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>רישום - מצויינים בהלכה</title>
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="assets/icon-192.png" alt=""><span>מצויינים בהלכה</span></a>
+    </header>
+
+    <form class="card" id="form" novalidate>
+      <h1>רישום מצויין בהלכה</h1>
+      <div class="notice">ציוני המבחנים יישלחו להורים. עודדו את בנכם להצטיין.</div>
+
+      <div class="row">
+        <div class="field">
+          <label for="first">שם התלמיד</label>
+          <input type="text" id="first" autocomplete="given-name" maxlength="40" required>
+        </div>
+        <div class="field">
+          <label for="last">משפחה</label>
+          <input type="text" id="last" autocomplete="family-name" maxlength="40" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="cls">כיתה</label>
+        <select id="cls" required></select>
+      </div>
+
+      <div class="field">
+        <label for="dad">פלאפון אבא</label>
+        <input type="tel" id="dad" inputmode="tel" placeholder="05X-XXXXXXX" maxlength="16" required>
+      </div>
+      <div class="field">
+        <label for="mom">פלאפון אמא</label>
+        <input type="tel" id="mom" inputmode="tel" placeholder="05X-XXXXXXX" maxlength="16" required>
+      </div>
+
+      <div class="msg" id="msg" hidden></div>
+      <button class="btn yellow block" type="submit" id="submit">רישום</button>
+      <p class="center muted">כבר רשומים? <a href="login.html">לכניסה</a></p>
+    </form>
+  </div>
+
+  <script type="module">
+    import { call, fillClassSelect, normalizePhone, showMsg, setBusy, notConfiguredBanner } from './js/common.js';
+
+    notConfiguredBanner();
+    const $ = (id) => document.getElementById(id);
+    fillClassSelect($('cls'));
+
+    $('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const first = $('first').value.trim();
+      const last = $('last').value.trim();
+      const cls = $('cls').value;
+      const dadPhone = normalizePhone($('dad').value);
+      const momPhone = normalizePhone($('mom').value);
+
+      if (!first) return showMsg($('msg'), 'צריך למלא את שם התלמיד.');
+      if (!last) return showMsg($('msg'), 'צריך למלא את שם המשפחה.');
+      if (!cls) return showMsg($('msg'), 'צריך לבחור כיתה.');
+      if (!dadPhone) return showMsg($('msg'), 'מספר הפלאפון של אבא לא תקין (10 ספרות, מתחיל ב-05).');
+      if (!momPhone) return showMsg($('msg'), 'מספר הפלאפון של אמא לא תקין (10 ספרות, מתחיל ב-05).');
+
+      showMsg($('msg'), '');
+      setBusy($('submit'), true, 'נרשמים...');
+      try {
+        const res = await call('registerStudent', { first, last, cls, dadPhone, momPhone });
+        sessionStorage.setItem('registered', JSON.stringify(res));
+        location.href = 'registered.html';
+      } catch (err){
+        showMsg($('msg'), err.message);
+        setBusy($('submit'), false);
+      }
+    });
+  </script>
+</body>
+</html>

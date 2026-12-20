@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>עמוד מורה - מצויינים בהלכה</title>
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page wide">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="assets/icon-192.png" alt=""><span>מצויינים בהלכה</span></a>
+      <div class="who"><span id="who"></span><br><button class="btn ghost" type="button" id="logout">יציאה</button></div>
+    </header>
+
+    <div id="loading" class="card center muted">טוען...</div>
+    <div id="denied" class="card center hidden">
+      <h2>החשבון הזה לא רשום כמורה</h2>
+      <p class="muted" id="denied-email"></p>
+      <a class="btn yellow" href="login.html">חזרה לכניסה</a>
+    </div>
+
+    <div id="main" class="hidden">
+      <section class="card">
+        <h1 id="title">עמוד מורה</h1>
+        <div id="open-box"></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="align-items:center">
+          <h2 style="margin:0">תוצאות הכיתה</h2>
+          <select id="filter" aria-label="סינון לפי מבחן"></select>
+        </div>
+        <p class="muted" id="results-empty">עוד אין תוצאות.</p>
+        <div class="table-wrap"><table id="table"></table></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="modal-back hidden" id="modal">
+    <div class="modal">
+      <div id="modal-body"></div>
+      <button class="btn white block" type="button" id="modal-close" style="margin-top:12px">סגירה</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/teacher.js"></script>
+</body>
+</html>

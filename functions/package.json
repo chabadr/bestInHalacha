@@ -1,0 +1,13 @@
+{
+  "name": "functions",
+  "description": "Cloud Functions of מצויינים בהלכה: student registration and login, admin login, opening exams, grading and SMS to parents.",
+  "private": true,
+  "engines": {
+    "node": "22"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.1.0",
+    "firebase-functions": "^5.0.0"
+  }
+}

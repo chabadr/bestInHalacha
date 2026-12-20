@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>הרישום הושלם - מצויינים בהלכה</title>
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="assets/icon-192.png" alt=""><span>מצויינים בהלכה</span></a>
+    </header>
+
+    <div class="card center">
+      <div class="big-check" aria-hidden="true">✓</div>
+      <h1>הרישום הושלם בהצלחה!</h1>
+      <p id="who" class="muted"></p>
+      <p>מעכשיו נכנסים לאתר עם הכיתה ומספר הפלאפון של אבא או של אמא.</p>
+      <a class="btn yellow block" href="login.html">לכניסה</a>
+    </div>
+  </div>
+
+  <script>
+    try {
+      const r = JSON.parse(sessionStorage.getItem('registered') || 'null');
+      if (r) {
+        document.getElementById('who').textContent =
+          r.first + ' ' + r.last + ', כיתה ' + r.cls[0] + "'" + r.cls.slice(1);
+      }
+    } catch (e) {}
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>מבחן - מצויינים בהלכה</title>
+  <link rel="icon" href="assets/icon-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="top" id="top">
+      <a class="brand" href="index.html"><img src="assets/icon-192.png" alt=""><span>מצויינים בהלכה</span></a>
+      <div class="who"><span id="who"></span><br><button class="btn ghost" type="button" id="logout">יציאה</button></div>
+    </header>
+
+    <div id="loading" class="card center muted">טוען...</div>
+
+    <!-- an open exam -->
+    <section id="exam" class="hidden">
+      <div class="exam-head">
+        <div>
+          <div class="title" id="exam-title"></div>
+          <div class="progress" id="progress"></div>
+        </div>
+        <div class="timer" id="timer" title="הזמן שנשאר"></div>
+      </div>
+      <div class="notice">ציוני המבחנים יישלחו להורים. זוהי ההזדמנות לשמח אותם.</div>
+      <div id="questions"></div>
+      <div class="msg" id="exam-msg" hidden></div>
+      <button class="btn yellow block" type="button" id="submit">הגשת המבחן</button>
+      <p class="center muted" id="saved-note">התשובות נשמרות תוך כדי.</p>
+    </section>
+
+    <!-- the result that was just submitted -->
+    <section id="last" class="hidden"></section>
+
+    <!-- all results so far -->
+    <section id="history" class="card hidden">
+      <h2>המבחנים שלי</h2>
+      <p class="muted" id="history-empty">עוד אין מבחנים. כשהמורה יפתח מבחן, הוא יופיע כאן.</p>
+      <ul class="results-list" id="history-list"></ul>
+    </section>
+  </div>
+
+  <div class="modal-back hidden" id="confirm">
+    <div class="modal">
+      <h2>להגיש את המבחן?</h2>
+      <p id="confirm-text"></p>
+      <div class="row">
+        <button class="btn yellow" type="button" id="confirm-yes">כן, להגיש</button>
+        <button class="btn white" type="button" id="confirm-no">חזרה למבחן</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/exam.js"></script>
+</body>
+</html>
