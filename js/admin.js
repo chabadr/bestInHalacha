@@ -1,6 +1,7 @@
 import { auth, db, call, currentUser, logout, signInWithCustomToken, esc, showMsg, setBusy, formatDate,
          formatPhone, normalizePhone, scoreClass, classLabel, CLASSES, fillClassSelect, notConfiguredBanner } from './common.js';
 import { readExamFile, questionProblem } from './excel.js';
+import { examsOf, examFilterOptions, classTableHtml, summaryTableHtml, resultDetailHtml } from './results-table.js';
 import { collection, doc, getDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, writeBatch, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
@@ -57,8 +58,9 @@ function start(){
   onSnapshot(collection(db, 'students'), (snap) => {
     state.students = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderStudents();
+    renderResults();
   });
-  onSnapshot(query(collection(db, 'results'), orderBy('submittedAt', 'desc'), limit(500)), (snap) => {
+  onSnapshot(query(collection(db, 'results'), orderBy('submittedAt', 'desc')), (snap) => {
     state.results = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     renderResults();
   });
@@ -332,13 +334,37 @@ $('sms-save').addEventListener('click', async () => {
 
 fillClassSelect($('results-cls'), 'כל הכיתות');
 $('results-cls').addEventListener('change', renderResults);
+$('results-exam').addEventListener('change', renderResults);
 
 const SMS_STATUS = { sent: 'נשלח', test: 'ניסיון (לא נשלח)', off: 'כבוי', failed: 'נכשל', pending: 'בשליחה' };
 
 function renderResults(){
   const cls = $('results-cls').value;
-  const list = state.results.filter(r => !cls || r.cls === cls);
-  $('results-empty').classList.toggle('hidden', list.length > 0);
+  const inCls = state.results.filter(r => !cls || r.cls === cls);
+
+  // Grades: a summary of class averages, then one students × exams table per class.
+  const exams = examsOf(inCls);
+  const f = examFilterOptions(exams, $('results-exam').value);
+  $('results-exam').innerHTML = f.html;
+  $('results-exam').value = f.value;
+  const shown = f.value ? [f.value] : exams.ids;
+  const has = exams.ids.length > 0;
+  $('results-empty').classList.toggle('hidden', has);
+  $('summary-wrap').classList.toggle('hidden', !has || !!cls);
+  $('subs-card').classList.toggle('hidden', !has);
+  $('summary-table').innerHTML = has && !cls ? summaryTableHtml(inCls, exams, shown) : '';
+  $('class-tables').innerHTML = !has ? '' : CLASSES
+    .filter(c => (!cls || c === cls) && inCls.some(r => r.cls === c))
+    .map(c => {
+      const results = inCls.filter(r => r.cls === c);
+      const shownHere = shown.filter(id => results.some(r => r.examId === id));
+      return `<div class="card"><h2>כיתה ${esc(classLabel(c))}</h2>${shownHere.length
+        ? `<div class="table-wrap"><table>${classTableHtml(state.students.filter(s => s.cls === c), results, exams, shownHere)}</table></div>`
+        : '<p class="muted">לא נבחנו במבחן הזה.</p>'}</div>`;
+    }).join('');
+
+  // Latest submissions with their SMS.
+  const list = inCls.slice(0, 200);
   if (!list.length){ $('results-table').innerHTML = ''; return; }
   $('results-table').innerHTML = '<thead><tr><th>תאריך</th><th>כיתה</th><th>תלמיד</th><th>מבחן</th><th class="num">ציון</th><th>SMS</th><th></th></tr></thead><tbody>' +
     list.map(r => {
@@ -348,13 +374,21 @@ function renderResults(){
         <td>${esc(classLabel(r.cls))}</td>
         <td>${esc(r.first + ' ' + r.last)}</td>
         <td>${esc(r.examTitle)}</td>
-        <td class="num"><span class="cell-score ${scoreClass(r.score)}">${r.score}</span></td>
+        <td class="num"><span class="cell-score ${scoreClass(r.score)}" data-id="${esc(r.id)}" title="פירוט">${r.score}</span></td>
         <td>${esc(SMS_STATUS[st] || st)}${r.sms && r.sms.error ? `<br><span class="muted">${esc(r.sms.error)}</span>` : ''}</td>
         <td>${st === 'failed' || st === 'test' || st === 'off' ? `<button class="btn white small" type="button" data-resend="${esc(r.id)}">שליחה שוב</button>` : ''}
             <button class="btn red small" type="button" data-del-result="${esc(r.id)}" title="מחיקת התוצאה (התלמיד יוכל להיבחן שוב)">מחיקה</button></td>
       </tr>`;
     }).join('') + '</tbody>';
 }
+
+// A score in any table opens the student's answers.
+document.querySelector('[data-panel="results"]').addEventListener('click', (e) => {
+  const cell = e.target.closest('.cell-score[data-id]');
+  const r = cell && state.results.find(x => x.id === cell.dataset.id);
+  if (!r) return;
+  modal(resultDetailHtml(r) + '<button class="btn white block" type="button" data-close style="margin-top:12px">סגירה</button>');
+});
 
 $('results-table').addEventListener('click', async (e) => {
   const resend = e.target.closest('[data-resend]');

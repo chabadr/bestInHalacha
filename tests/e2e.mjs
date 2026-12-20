@@ -325,6 +325,18 @@ const david = await newPage({ viewport: phone });
   await p.click('[data-tab="results"]');
   await p.waitForFunction(() => document.querySelectorAll('#results-table tbody tr').length === 2);
   assert.match(await p.textContent('#results-table'), /ניסיון/);
+  // Grades of all classes: a summary row per class that took an exam, a table per class.
+  assert.match(await p.textContent('#summary-table'), /כיתה ה'1/);
+  assert.match(await p.textContent('#summary-table'), /2 נבחנו/);
+  assert.equal(await p.locator('#class-tables .card').count(), 1);
+  assert.match(await p.textContent('#class-tables'), /יוסי כהן/);
+  await p.click('#class-tables .cell-score >> nth=0');
+  await p.waitForSelector('#modal:not(.hidden)');
+  await p.click('#modal [data-close]');
+  await p.selectOption('#results-cls', 'ו2');
+  assert.match(await p.textContent('#results-empty'), /עוד אין תוצאות/);
+  assert.ok(await p.isVisible('#results-empty'));
+  await p.selectOption('#results-cls', '');
   await shot(p, '17-admin-results');
   await p.context().close();
   console.log('ok admin results');

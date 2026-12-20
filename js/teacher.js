@@ -1,4 +1,5 @@
 import { db, call, currentUser, logout, esc, showMsg, setBusy, formatDate, formatClock, scoreClass, classLabel, notConfiguredBanner } from './common.js';
+import { examsOf, examFilterOptions, classTableHtml, resultDetailHtml } from './results-table.js';
 import { doc, onSnapshot, collection, query, where, orderBy }
   from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
@@ -138,84 +139,21 @@ async function closeExam(){
 $('filter').addEventListener('change', renderResults);
 
 function renderResults(){
-  const examIdsWithResults = new Set(state.results.map(r => r.examId));
-  // Exams in the order they were first taken in the class.
-  const firstTaken = {};
-  for (const r of state.results){
-    const t = r.submittedAt.toMillis();
-    if (!(r.examId in firstTaken) || t < firstTaken[r.examId]) firstTaken[r.examId] = t;
-  }
-  const titles = {};
-  for (const r of state.results) titles[r.examId] = r.examTitle;
-  const examIds = [...examIdsWithResults].sort((a, b) => firstTaken[a] - firstTaken[b]);
-
-  const sel = $('filter');
-  const cur = sel.value;
-  sel.innerHTML = '<option value="">כל המבחנים</option>' +
-    examIds.map(id => `<option value="${esc(id)}">${esc(titles[id])}</option>`).join('');
-  sel.value = examIds.includes(cur) ? cur : '';
-  sel.classList.toggle('hidden', examIds.length < 2);
-
-  const shown = sel.value ? [sel.value] : examIds;
-  $('results-empty').classList.toggle('hidden', examIds.length > 0);
-  if (!examIds.length){ $('table').innerHTML = ''; return; }
-
-  const byKey = new Map(state.results.map(r => [r.examId + '_' + r.studentId, r]));
-  // Students that left the class list but have results still appear.
-  const students = [...state.students];
-  for (const r of state.results){
-    if (!students.some(s => s.id === r.studentId)) students.push({ id: r.studentId, first: r.first, last: r.last, gone: true });
-  }
-
-  const avg = (list) => list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null;
-  let html = '<thead><tr><th>תלמיד</th>' +
-    shown.map(id => `<th class="num">${esc(titles[id])}<br><span class="muted" style="font-weight:400">${formatDate(new Date(firstTaken[id]))}</span></th>`).join('') +
-    (shown.length > 1 ? '<th class="num">ממוצע</th>' : '') + '</tr></thead><tbody>';
-
-  for (const s of students){
-    const scores = [];
-    html += `<tr><td>${esc(s.first + ' ' + s.last)}${s.gone ? ' <span class="muted">(נמחק)</span>' : ''}</td>`;
-    for (const id of shown){
-      const r = byKey.get(id + '_' + s.id);
-      if (r){
-        scores.push(r.score);
-        html += `<td class="num"><span class="cell-score ${scoreClass(r.score)}" data-id="${esc(r.id)}" title="פירוט">${r.score}</span></td>`;
-      } else {
-        html += '<td class="num muted">לא נבחן</td>';
-      }
-    }
-    if (shown.length > 1){
-      const a = avg(scores);
-      html += `<td class="num"><b>${a === null ? '' : a}</b></td>`;
-    }
-    html += '</tr>';
-  }
-  html += '<tr class="avg"><td>ממוצע הכיתה</td>';
-  for (const id of shown){
-    const a = avg(state.results.filter(r => r.examId === id).map(r => r.score));
-    html += `<td class="num">${a === null ? '' : a}</td>`;
-  }
-  if (shown.length > 1) html += '<td></td>';
-  html += '</tr></tbody>';
-  $('table').innerHTML = html;
+  const exams = examsOf(state.results);
+  const f = examFilterOptions(exams, $('filter').value);
+  $('filter').innerHTML = f.html;
+  $('filter').value = f.value;
+  $('filter').classList.toggle('hidden', exams.ids.length < 2);
+  $('results-empty').classList.toggle('hidden', exams.ids.length > 0);
+  $('table').innerHTML = exams.ids.length
+    ? classTableHtml(state.students, state.results, exams, f.value ? [f.value] : exams.ids)
+    : '';
 }
 
 $('table').addEventListener('click', (e) => {
   const cell = e.target.closest('.cell-score');
-  if (!cell) return;
-  const r = state.results.find(x => x.id === cell.dataset.id);
+  const r = cell && state.results.find(x => x.id === cell.dataset.id);
   if (!r) return;
-  const smsText = { sent: 'נשלח להורים', test: 'מצב ניסיון', off: 'שליחת SMS כבויה', failed: 'השליחה נכשלה', pending: 'בשליחה' }[r.sms && r.sms.status] || '';
-  $('modal-body').innerHTML = `
-    <h2>${esc(r.first + ' ' + r.last)} · ${esc(r.examTitle)}</h2>
-    <p><span class="pill ${scoreClass(r.score)}">${r.score}</span> &nbsp; ${r.correctCount} נכונות מתוך ${r.total} · ${formatDate(r.submittedAt)}${r.auto ? ' · הוגש אוטומטית' : ''}</p>
-    <p class="muted">SMS: ${esc(smsText)}${r.sms && r.sms.error ? ' (' + esc(r.sms.error) + ')' : ''}</p>
-    ${r.details.map((d, i) => `
-      <div style="padding:8px 0;border-bottom:1px solid var(--line)">
-        <div><b>${i + 1}. ${esc(d.q)}</b></div>
-        <div>${d.ok ? '<span style="color:var(--ok)">✓</span> ' + esc(d.options[d.correct])
-          : `<span style="color:var(--bad)">✗</span> ${d.chosen === null ? 'לא ענה' : esc(d.options[d.chosen])}
-             <span class="muted"> · נכון: ${esc(d.options[d.correct])}</span>`}</div>
-      </div>`).join('')}`;
+  $('modal-body').innerHTML = resultDetailHtml(r);
   $('modal').classList.remove('hidden');
 });
