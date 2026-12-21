@@ -2,7 +2,7 @@ import { auth, db, call, currentUser, logout, signInWithCustomToken, esc, showMs
          formatPhone, normalizePhone, scoreClass, classLabel, CLASSES, fillClassSelect, notConfiguredBanner } from './common.js';
 import { readExamFile, questionProblem } from './excel.js';
 import { examsOf, examFilterOptions, classTableHtml, summaryTableHtml, resultDetailHtml } from './results-table.js';
-import { collection, doc, getDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, writeBatch, serverTimestamp }
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, writeBatch, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
 notConfiguredBanner();
@@ -117,6 +117,8 @@ $('exam-list').addEventListener('click', async (e) => {
   }
   if (del){
     const exam = state.exams.find(x => x.id === del.dataset.del);
+    const openIn = await openInClasses(exam.id);
+    if (openIn.length) return alert(`המבחן "${exam.title}" פתוח עכשיו בכיתה ${openIn.join(', ')}. אפשר למחוק אותו אחרי שהמבחן נסגר.`);
     if (!confirm(`למחוק את המבחן "${exam.title}"? תוצאות של תלמידים שכבר נבחנו נשארות.`)) return;
     const batch = writeBatch(db);
     batch.delete(doc(db, 'exams', exam.id));
@@ -295,8 +297,21 @@ $('add-q').addEventListener('click', () => {
   last.querySelector('textarea').focus();
 });
 
+// Classes where the exam is open right now: changing or deleting it then would
+// mix up the answers of students in the middle of it.
+async function openInClasses(examId){
+  const snap = await getDocs(collection(db, 'openExams'));
+  return snap.docs.map(d => d.data())
+    .filter(o => o.examId === examId && o.closesAt.toMillis() > Date.now())
+    .map(o => classLabel(o.cls));
+}
+
 $('save-exam').addEventListener('click', async () => {
   const ed = state.editor;
+  if (ed.id){
+    const openIn = await openInClasses(ed.id);
+    if (openIn.length) return showMsg($('editor-msg'), `המבחן פתוח עכשיו בכיתה ${openIn.join(', ')}. אפשר לשמור שינויים אחרי שהמבחן נסגר.`);
+  }
   const title = $('exam-name').value.trim();
   if (!title) return showMsg($('editor-msg'), 'צריך לתת שם למבחן.');
   if (!ed.questions.length) return showMsg($('editor-msg'), 'אין שאלות במבחן.');

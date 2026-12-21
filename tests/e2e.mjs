@@ -218,6 +218,27 @@ const teacher = await newPage({ viewport: desktop });
   console.log('ok teacher open');
 }
 
+// While the exam is open, the admin cannot delete or change it.
+{
+  const p = await newPage({ viewport: desktop });
+  const alerts = [];
+  p.on('dialog', (d) => alerts.push(d.message()));
+  await staffLogin(p, 'admin', 'admin-pass');
+  await p.waitForSelector('#exam-list .list-item');
+  await p.click('[data-del]');
+  await p.waitForFunction(() => true);
+  await p.waitForTimeout(800);
+  assert.ok(alerts.some(m => /פתוח עכשיו בכיתה ה'1/.test(m)), 'delete blocked: ' + alerts.join(' | '));
+  assert.equal(await p.locator('#exam-list .list-item').count(), 1);
+  await p.click('[data-edit]');
+  await p.waitForSelector('#editor:not(.hidden)');
+  await p.click('#save-exam');
+  await p.waitForSelector('#editor-msg:not([hidden])');
+  assert.match(await p.textContent('#editor-msg'), /פתוח עכשיו בכיתה ה'1/);
+  await p.context().close();
+  console.log('ok exam locked while open');
+}
+
 // A teacher of another class sees nothing of ה1.
 {
   const p = await newPage({ viewport: desktop });
