@@ -14,8 +14,11 @@ export function rowsToQuestions(rows){
     const q = cells[0] ? cells[0].text : '';
     const opts = cells.slice(1).filter(c => c.text);
     if (!q && !opts.length) continue;
-    // A header row ("שאלה | תשובה 1 | תשובה 2") is skipped.
-    if (first && /^(שאלה|שאלות|השאלה|questions?)\s*:?$/i.test(q)){ first = false; continue; }
+    // A header row ("שאלה | תשובה 1 | תשובה 2") is skipped: the first row, when
+    // it starts with "שאלה" and none or all of its answers are bold. With
+    // exactly some answers bold it is a real question.
+    const someBold = opts.some(o => o.bold), allBold = opts.length > 0 && opts.every(o => o.bold);
+    if (first && /^(שאלה|שאלות|השאלה|questions?)\s*:?$/i.test(q) && (!someBold || allBold)){ first = false; rows.headerSkipped = true; continue; }
     first = false;
     const boldIdx = opts.map((o, i) => o.bold ? i : -1).filter(i => i >= 0);
     out.push({
@@ -95,6 +98,10 @@ export async function readExamFile(file){
     rows.push(cells);
   });
   const questions = rowsToQuestions(rows);
-  if (!questions.length) throw new Error('לא נמצאו שאלות בקובץ.');
+  if (!questions.length){
+    throw new Error(rows.headerSkipped
+      ? 'בקובץ יש רק שורת כותרת (שאלה | תשובה 1 | ...). צריך להוסיף שורות עם שאלות מתחתיה.'
+      : 'לא נמצאו שאלות בקובץ. השאלות צריכות להיות בגיליון הראשון, בעמודה A.');
+  }
   return questions;
 }

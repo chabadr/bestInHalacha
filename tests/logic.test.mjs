@@ -54,6 +54,11 @@ test('rowsToQuestions: bold answer, header row, empty rows, problems', () => {
     [t('  רווחים   מיותרים '), t(' א '), t('', false), t('ב', true)]
   ]);
   assert.equal(qs.length, 5);
+  // A first row that says "שאלה" but has one bold answer is a question, not a header.
+  const one = rowsToQuestions([[t('שאלה'), t('תשובה 1'), t('תשובה 2'), t('תשובה 3', true)]]);
+  assert.deepEqual(one, [{ q: 'שאלה', options: ['תשובה 1', 'תשובה 2', 'תשובה 3'], correct: 2, problem: '' }]);
+  // A bold header row is still skipped.
+  assert.equal(rowsToQuestions([[t('שאלה', true), t('א', true), t('ב', true)], [t('מה?'), t('כן', true), t('לא')]]).length, 1);
   assert.deepEqual(qs[0], { q: 'מה מברכים על לחם?', options: ['שהכל', 'המוציא', 'בורא פרי האדמה'], correct: 1, problem: '' });
   assert.match(qs[1].problem, /לא סומנה/);
   assert.equal(qs[2].problem, 'יותר מתשובה מודגשת אחת');
