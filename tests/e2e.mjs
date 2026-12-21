@@ -141,11 +141,26 @@ async function makeXlsx(file){
   await p.waitForSelector('#main:not(.hidden)');
 
   await p.setInputFiles('#file', xlsx);
+  // A preview opens first: the exam as students see it, and what to fix.
+  await p.waitForSelector('#modal:not(.hidden)');
+  assert.match(await p.textContent('#modal'), /יש 2 שאלות עם בעיה/);
+  assert.match(await p.textContent('#modal'), /שאלה 1 \(שורה 1 בקובץ\).*שורת כותרת/);
+  assert.match(await p.textContent('#modal'), /שאלה 4 \(שורה 4 בקובץ\): אין תשובה מודגשת/);
+  assert.equal(await p.locator('#modal .option.correct').count(), 4);
+  await shot(p, '05a-admin-preview');
+  await p.click('#modal [data-close]');
   await p.waitForSelector('#editor:not(.hidden)');
   assert.equal(await p.inputValue('#exam-name'), 'exam-brachot');
+  assert.equal(await p.locator('.q-edit').count(), 6);
+  assert.equal(await p.locator('.q-edit.problem').count(), 2);
+  await shot(p, '05-admin-editor-problem');
+  // Saving is blocked until the problems are fixed.
+  await p.click('#save-exam');
+  assert.match(await p.textContent('#editor-msg'), /בשאלה 1 יש בעיה/);
+  // The header row: delete it.
+  await p.click('.q-edit[data-q="0"] [data-act="del-q"]');
   assert.equal(await p.locator('.q-edit').count(), 5);
   assert.equal(await p.locator('.q-edit.problem').count(), 1);
-  await shot(p, '05-admin-editor-problem');
 
   // Fix the problem question, edit a text, delete a question.
   await p.check('.q-edit[data-q="2"] input[data-o="1"]');

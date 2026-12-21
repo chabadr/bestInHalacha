@@ -88,6 +88,7 @@ function renderExamList(){
   $('exam-list').innerHTML = state.exams.map(e => `
     <div class="list-item">
       <div class="grow"><b>${esc(e.title)}</b><br><span class="muted">${e.questions.length} שאלות · ${formatDate(e.createdAt)}</span></div>
+      <button class="btn white small" type="button" data-preview="${esc(e.id)}">תצוגה מקדימה</button>
       <button class="btn white small" type="button" data-edit="${esc(e.id)}">עריכה</button>
       <button class="btn red small" type="button" data-del="${esc(e.id)}">מחיקה</button>
     </div>`).join('');
@@ -96,6 +97,14 @@ function renderExamList(){
 $('exam-list').addEventListener('click', async (e) => {
   const edit = e.target.closest('[data-edit]');
   const del = e.target.closest('[data-del]');
+  const preview = e.target.closest('[data-preview]');
+  if (preview){
+    const id = preview.dataset.preview;
+    const exam = state.exams.find(x => x.id === id);
+    const key = await getDoc(doc(db, 'examKeys', id));
+    const correct = key.exists() ? key.data().correct : [];
+    modal(previewHtml({ title: exam.title, questions: exam.questions.map((q, i) => ({ q: q.q, options: q.options, correct: correct[i] })) }));
+  }
   if (edit){
     const id = edit.dataset.edit;
     const exam = state.exams.find(x => x.id === id);
@@ -125,6 +134,7 @@ $('file').addEventListener('change', async () => {
     const questions = await readExamFile(file);
     showMsg($('file-msg'), '');
     openEditor({ id: null, title: file.name.replace(/\.xlsx$/i, ''), questions, fromFile: true });
+    modal(previewHtml(state.editor, { afterUpload: true }));
   } catch (err){
     showMsg($('file-msg'), err.message);
   }
@@ -152,13 +162,48 @@ $('editor-cancel').addEventListener('click', () => {
   if (confirm('לצאת בלי לשמור?')) closeEditor();
 });
 
-const MANY_BOLD = 'יותר מתשובה מודגשת אחת';
 function problemOf(item){
-  const p = questionProblem(item, 0);
-  // Keeps the clearer message from the file until an answer is picked.
-  if (p && item.correct < 0 && item.problem === MANY_BOLD) return MANY_BOLD + ' (צריך לבחור אחת)';
-  return p;
+  return questionProblem(item, item.boldCount || 0);
 }
+
+// ---------------------------------------------------------------- preview
+
+// The exam as the students will see it, with the right answer marked and,
+// at the top, what has to be fixed before saving.
+function previewHtml(model, { afterUpload = false } = {}){
+  const qs = model.questions;
+  const problems = qs.map((q, i) => ({ i, row: q.row, p: problemOf(q) })).filter(x => x.p);
+  const head = `
+    <h2 style="margin-bottom:4px">${esc(model.title || 'מבחן')}</h2>
+    <p class="muted" style="margin-top:0">תצוגה מקדימה: כך התלמידים יראו את המבחן. ${qs.length} שאלות.</p>
+    ${problems.length ? `<div class="msg error">
+        <div>יש ${problems.length} שאלות עם בעיה. צריך לתקן אותן (כאן במסך העריכה, או בקובץ ולטעון שוב) לפני השמירה:</div>
+        <ul style="margin:6px 0 0;padding-inline-start:20px;font-weight:400">
+          ${problems.map(x => `<li>שאלה ${x.i + 1}${x.row ? ` (שורה ${x.row} בקובץ)` : ''}: ${esc(x.p)}</li>`).join('')}
+        </ul></div>`
+      : '<div class="msg ok">כל השאלות תקינות.</div>'}
+    <div class="notice">ציוני המבחנים יישלחו להורים. זוהי ההזדמנות לשמח אותם.</div>`;
+  const body = qs.map((q, i) => {
+    const p = problemOf(q);
+    return `
+    <div class="question" style="padding:12px;margin-bottom:10px;border-radius:16px;border:2px solid ${p ? 'var(--bad)' : 'var(--line)'}">
+      <div class="q-num">שאלה ${i + 1} מתוך ${qs.length}${q.row ? ` · שורה ${q.row} בקובץ` : ''}</div>
+      ${p ? `<div class="problem-text" style="margin-bottom:6px">${esc(p)}</div>` : ''}
+      <div class="q-text">${esc(q.q) || '<span class="muted">(אין טקסט)</span>'}</div>
+      ${q.options.map((o, j) => `
+        <div class="option${q.correct === j ? ' correct' : ''}"><span>${esc(o) || '<span class="muted">(ריקה)</span>'}</span>${q.correct === j ? '<span class="tag">התשובה הנכונה</span>' : ''}</div>`).join('')}
+    </div>`;
+  }).join('');
+  const foot = afterUpload
+    ? '<button class="btn yellow block" type="button" data-close>המשך לעריכה ושמירה</button>'
+    : '<button class="btn white block" type="button" data-close>סגירה</button>';
+  return head + body + foot;
+}
+
+$('preview-btn').addEventListener('click', () => {
+  state.editor.title = $('exam-name').value.trim();
+  modal(previewHtml(state.editor));
+});
 
 function renderEditor(){
   const qs = state.editor.questions;
@@ -167,7 +212,7 @@ function renderEditor(){
     return `
     <div class="q-edit${problem ? ' problem' : ''}" data-q="${i}">
       <div class="q-top">
-        <b>שאלה ${i + 1}</b>
+        <b>שאלה ${i + 1}${item.row ? ` <span class="muted" style="font-weight:400">· שורה ${item.row} בקובץ</span>` : ''}</b>
         <span class="problem-text">${esc(problem)}</span>
         <button class="btn red small" type="button" data-act="del-q">מחיקת שאלה</button>
       </div>
@@ -219,7 +264,6 @@ $('q-list').addEventListener('change', (e) => {
   const i = Number(e.target.closest('[data-q]').dataset.q);
   const item = state.editor.questions[i];
   item.correct = Number(e.target.dataset.o);
-  item.problem = '';
   refreshQuestion(i);
 });
 

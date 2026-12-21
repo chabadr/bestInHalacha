@@ -263,7 +263,9 @@ tr.avg td { font-weight: 700; background: #f7fbff; }
 /* ---------------- exam editor (admin) */
 .q-edit { border: 2px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 12px; background: #fbfdff; }
 .q-edit.problem { border-color: var(--bad); background: #fff6f5; }
-.q-edit .q-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.q-edit .q-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.q-edit .q-top .problem-text { order: 3; flex-basis: 100%; }
+.q-edit .q-top .problem-text:empty { display: none; }
 .q-edit .opt { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .q-edit .opt input[type=radio] { width: 22px; height: 22px; flex: none; accent-color: var(--ok); }
 .q-edit .opt input[type=text] { padding: 8px 10px; font-size: 1rem; }

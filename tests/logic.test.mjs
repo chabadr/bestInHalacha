@@ -41,7 +41,7 @@ test('fillTemplate', () => {
   assert.match(L.fillTemplate('', vars), /יוסי כהן מכיתה ה1 קיבל ציון 90/);
 });
 
-test('rowsToQuestions: bold answer, header row, empty rows, problems', () => {
+test('rowsToQuestions keeps every row and says what is wrong', () => {
   const t = (text, bold) => ({ text, bold: !!bold });
   const qs = rowsToQuestions([
     [t('שאלה'), t('תשובה 1'), t('תשובה 2')],
@@ -51,25 +51,35 @@ test('rowsToQuestions: bold answer, header row, empty rows, problems', () => {
     [t('שאלה בלי תשובה מודגשת'), t('א'), t('ב')],
     [t('שתי מודגשות'), t('א', true), t('ב', true)],
     [t('תשובה אחת'), t('א', true)],
+    [t(''), t('א', true), t('ב')],
     [t('  רווחים   מיותרים '), t(' א '), t('', false), t('ב', true)]
   ]);
-  assert.equal(qs.length, 5);
-  // A first row that says "שאלה" but has one bold answer is a question, not a header.
+  const problem = (q) => questionProblem(q, q.boldCount);
+  assert.equal(qs.length, 7, 'only the empty rows are left out');
+  assert.deepEqual(qs.map(q => q.row), [1, 2, 5, 6, 7, 8, 9]);
+  // The header row is kept, with the problem and a hint that it looks like a header.
+  assert.equal(qs[0].headerLike, true);
+  assert.match(problem(qs[0]), /אין תשובה מודגשת.*שורת כותרת/);
+  assert.equal(problem(qs[1]), '');
+  assert.equal(qs[1].correct, 1);
+  assert.equal(qs[1].headerLike, false);
+  assert.match(problem(qs[2]), /אין תשובה מודגשת: צריך להדגיש/);
+  assert.match(problem(qs[3]), /^2 תשובות מודגשות/);
+  assert.match(problem(qs[4]), /לפחות שתי תשובות/);
+  assert.match(problem(qs[5]), /חסר טקסט לשאלה/);
+  assert.deepEqual([qs[6].q, qs[6].options, qs[6].correct, problem(qs[6])], ['רווחים מיותרים', ['א', 'ב'], 1, '']);
+  // The row the user sent: "שאלה" with the third answer bold is read as a question.
   const one = rowsToQuestions([[t('שאלה'), t('תשובה 1'), t('תשובה 2'), t('תשובה 3', true)]]);
-  assert.deepEqual(one, [{ q: 'שאלה', options: ['תשובה 1', 'תשובה 2', 'תשובה 3'], correct: 2, problem: '' }]);
-  // A bold header row is still skipped.
-  assert.equal(rowsToQuestions([[t('שאלה', true), t('א', true), t('ב', true)], [t('מה?'), t('כן', true), t('לא')]]).length, 1);
-  assert.deepEqual(qs[0], { q: 'מה מברכים על לחם?', options: ['שהכל', 'המוציא', 'בורא פרי האדמה'], correct: 1, problem: '' });
-  assert.match(qs[1].problem, /לא סומנה/);
-  assert.equal(qs[2].problem, 'יותר מתשובה מודגשת אחת');
-  assert.match(qs[3].problem, /שתי תשובות/);
-  assert.deepEqual(qs[4], { q: 'רווחים מיותרים', options: ['א', 'ב'], correct: 1, problem: '' });
+  assert.equal(one[0].correct, 2);
+  assert.equal(problem(one[0]), '');
 });
 
 test('questionProblem in the editor', () => {
-  assert.equal(questionProblem({ q: 'x', options: ['a', 'b'], correct: 0 }, 1), '');
-  assert.match(questionProblem({ q: '', options: ['a', 'b'], correct: 0 }, 1), /טקסט/);
-  assert.match(questionProblem({ q: 'x', options: ['a', ''], correct: 0 }, 1), /ריקה/);
+  assert.equal(questionProblem({ q: 'x', options: ['a', 'b'], correct: 0 }), '');
+  assert.match(questionProblem({ q: '', options: ['a', 'b'], correct: 0 }), /טקסט/);
+  assert.match(questionProblem({ q: 'x', options: ['a', ''], correct: 0 }), /ריקה/);
+  // Once an answer is picked, the bold count from the file no longer matters.
+  assert.equal(questionProblem({ q: 'x', options: ['a', 'b'], correct: 1 }, 2), '');
 });
 
 test('a real .xlsx file: bold cells, rich text and numbers', async (t) => {
@@ -93,8 +103,10 @@ test('a real .xlsx file: bold cells, rich text and numbers', async (t) => {
     rows.push(cells);
   });
   const qs = rowsToQuestions(rows);
-  assert.equal(qs.length, 2);
-  assert.deepEqual(qs[0], { q: 'כמה נרות מדליקים בשבת?', options: ['1', '2', '3'], correct: 1, problem: '' });
-  assert.deepEqual(qs[1].options, ['לא', 'כן']);
-  assert.equal(qs[1].correct, 1);
+  assert.equal(qs.length, 3);
+  assert.equal(qs[0].headerLike, true);   // the bold header row is shown, to be deleted
+  assert.match(questionProblem(qs[0], qs[0].boldCount), /3 תשובות מודגשות.*שורת כותרת/);
+  assert.deepEqual([qs[1].q, qs[1].options, qs[1].correct], ['כמה נרות מדליקים בשבת?', ['1', '2', '3'], 1]);
+  assert.deepEqual(qs[2].options, ['לא', 'כן']);
+  assert.equal(qs[2].correct, 1);
 });

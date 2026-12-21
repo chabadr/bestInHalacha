@@ -4,42 +4,47 @@
 
 const EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 
-// rows: [[{ text, bold }]] -> [{ q, options, correct, problem }]
+// rows: [[{ text, bold }]] (a row may carry .n, its row number in the sheet)
+// -> [{ q, options, correct, row, boldCount, headerLike }]
+// Nothing is skipped except empty rows: a row with a problem is kept, and the
+// admin sees what is wrong with it (questionProblem) and fixes or deletes it.
 // Pure, so it can be tested without a browser (tests/logic.test.mjs).
 export function rowsToQuestions(rows){
   const out = [];
-  let first = true;
-  for (const row of rows){
+  rows.forEach((row, idx) => {
     const cells = row.map(c => ({ text: String(c && c.text != null ? c.text : '').replace(/\s+/g, ' ').trim(), bold: !!(c && c.bold) }));
     const q = cells[0] ? cells[0].text : '';
     const opts = cells.slice(1).filter(c => c.text);
-    if (!q && !opts.length) continue;
-    // A header row ("שאלה | תשובה 1 | תשובה 2") is skipped: the first row, when
-    // it starts with "שאלה" and none or all of its answers are bold. With
-    // exactly some answers bold it is a real question.
-    const someBold = opts.some(o => o.bold), allBold = opts.length > 0 && opts.every(o => o.bold);
-    if (first && /^(שאלה|שאלות|השאלה|questions?)\s*:?$/i.test(q) && (!someBold || allBold)){ first = false; rows.headerSkipped = true; continue; }
-    first = false;
+    if (!q && !opts.length) return;
     const boldIdx = opts.map((o, i) => o.bold ? i : -1).filter(i => i >= 0);
     out.push({
       q,
       options: opts.map(o => o.text),
       correct: boldIdx.length === 1 ? boldIdx[0] : -1,
-      problem: questionProblem({ q, options: opts.map(o => o.text), correct: boldIdx.length === 1 ? boldIdx[0] : -1 }, boldIdx.length)
+      row: row.n || idx + 1,
+      boldCount: boldIdx.length,
+      // "שאלה | תשובה 1 | תשובה 2" at the top: most likely a header row.
+      headerLike: out.length === 0 && /^(שאלה|שאלות|השאלה|questions?)\s*:?$/i.test(q)
     });
-  }
+  });
   return out;
 }
 
-// boldCount is only known right after reading the file; later (in the
-// editor) a question has exactly one marked answer or none.
-export function questionProblem(item, boldCount){
-  if (!item.q) return 'חסר טקסט לשאלה';
-  if (item.options.length < 2) return 'צריך לפחות שתי תשובות';
-  if (item.options.some(o => !o)) return 'יש תשובה ריקה';
-  if (boldCount > 1) return 'יותר מתשובה מודגשת אחת';
-  if (item.correct < 0 || item.correct >= item.options.length) return 'לא סומנה תשובה נכונה (אין תשובה מודגשת)';
-  return '';
+// What is wrong with a question, in words that say how to fix it ('' when fine).
+// boldCount: how many answers were bold in the file; it only matters until an
+// answer is picked in the editor.
+export function questionProblem(item, boldCount = 0){
+  let p = '';
+  if (!item.q) p = 'חסר טקסט לשאלה (עמודה A ריקה)';
+  else if (item.options.length < 2) p = 'צריך לפחות שתי תשובות (בעמודות B, C, D...)';
+  else if (item.options.some(o => !o)) p = 'יש תשובה ריקה';
+  else if (item.correct < 0 || item.correct >= item.options.length){
+    p = boldCount > 1
+      ? `${boldCount} תשובות מודגשות: צריך שרק התשובה הנכונה תהיה מודגשת, או לבחור אותה כאן`
+      : 'אין תשובה מודגשת: צריך להדגיש (Bold) את התשובה הנכונה, או לבחור אותה כאן';
+  }
+  if (p && item.headerLike) p += '. נראה כמו שורת כותרת: אם כן, אפשר למחוק אותה';
+  return p;
 }
 
 let loading = null;
@@ -95,13 +100,10 @@ export async function readExamFile(file){
       const cell = row.getCell(c);
       cells.push({ text: cellText(cell), bold: cellBold(cell) });
     }
+    cells.n = row.number;
     rows.push(cells);
   });
   const questions = rowsToQuestions(rows);
-  if (!questions.length){
-    throw new Error(rows.headerSkipped
-      ? 'בקובץ יש רק שורת כותרת (שאלה | תשובה 1 | ...). צריך להוסיף שורות עם שאלות מתחתיה.'
-      : 'לא נמצאו שאלות בקובץ. השאלות צריכות להיות בגיליון הראשון, בעמודה A.');
-  }
+  if (!questions.length) throw new Error('הגיליון הראשון בקובץ ריק. השאלות צריכות להיות בו: שאלה בעמודה A, והתשובות בעמודות B, C, D...');
   return questions;
 }
