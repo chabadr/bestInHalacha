@@ -86,7 +86,7 @@ a { color: var(--blue-dark); }
   gap: 22px;
 }
 .home .hero {
-  width: min(92vw, 520px);
+  width: min(92vw, 620px);
   height: auto;
   border-radius: 28px;
   box-shadow: var(--shadow);
@@ -95,37 +95,19 @@ a { color: var(--blue-dark); }
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min(92vw, 520px);
+  width: min(92vw, 620px);
 }
 @media (min-width: 720px) {
   .home .actions { flex-direction: row; }
   .home .actions .btn { flex: 1; }
 }
 
-.welcome { width: min(92vw, 720px); margin: 8px 0 0; padding: 26px 24px; font-size: 1.08rem; line-height: 1.75; }
+.welcome { width: min(92vw, 620px); margin: 8px 0 0; padding: 26px 24px; font-size: 1.08rem; line-height: 1.75; }
 .welcome h1 { text-align: center; line-height: 1.35; }
 .welcome p { margin: 0 0 14px; }
 .welcome .quote { background: #fff7d6; border-inline-start: 5px solid var(--yellow); border-radius: 12px; padding: 10px 14px; font-weight: 700; }
 .welcome .closing { text-align: center; font-weight: 700; color: var(--blue-dark); margin-top: 20px; }
 .welcome .sign { text-align: center; font-weight: 700; margin-bottom: 0; }
-
-/* Computer screens: button on top, text on the right, logo on the left. */
-@media (min-width: 960px) {
-  .home {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-areas: "actions actions" "text logo";
-    align-content: start;
-    align-items: center;
-    gap: 24px 32px;
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 24px;
-  }
-  .home .actions { grid-area: actions; justify-self: center; }
-  .home .hero { grid-area: logo; width: 100%; }
-  .home .welcome { grid-area: text; width: 100%; margin: 0; font-size: 1.02rem; line-height: 1.65; }
-}
 
 /* ---------------- buttons */
 .btn {
