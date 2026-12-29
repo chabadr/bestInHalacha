@@ -85,6 +85,14 @@ a { color: var(--blue-dark); }
   padding: 20px 16px 40px;
   gap: 22px;
 }
+.home .school {
+  width: min(92vw, 620px);
+  padding: 14px 18px;
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.home .school img { display: block; width: 100%; height: auto; }
 .home .hero {
   width: min(92vw, 620px);
   height: auto;
